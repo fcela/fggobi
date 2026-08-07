@@ -204,8 +204,7 @@ export function Barchart({ panel }: BarchartProps) {
               const w = Math.max(2, barStep - gap);
               const y = TOP + PLOT_H - fullH;
               const label = abbreviate(bar.label);
-              const topPaint = dominantPaint(bar.painted);
-              const paintColor = topPaint ? paintPalette[(topPaint - 1) % paintPalette.length] : null;
+              const paintSegments = stackPaint(bar.painted, maxCount, paintPalette);
               return (
                 <g key={`${bar.label}-${i}`}>
                   <rect
@@ -217,17 +216,18 @@ export function Barchart({ panel }: BarchartProps) {
                     width={w}
                     height={fullH}
                   />
-                  {paintColor && (
+                  {paintSegments.map((seg) => (
                     <rect
+                      key={`paint-${seg.paint}`}
                       className="bar-painted"
                       data-bar-index={i}
                       x={x}
-                      y={y}
+                      y={TOP + PLOT_H - seg.offset - seg.height}
                       width={w}
-                      height={fullH}
-                      fill={paintColor}
+                      height={seg.height}
+                      fill={seg.color}
                     />
-                  )}
+                  ))}
                   {shadowH > 0 && (
                     <rect
                       className="bar-shadowed"
@@ -338,16 +338,31 @@ function bucketRows(df: DataFrame, col: Column, bins: number): Array<[string, nu
   return out.filter(([, rows]) => rows.length > 0);
 }
 
-function dominantPaint(painted: Map<number, number>): number | null {
-  let best: number | null = null;
-  let bestCount = 0;
-  for (const [paint, count] of painted) {
-    if (count > bestCount) {
-      best = paint;
-      bestCount = count;
-    }
+interface PaintSegment {
+  paint: number;
+  color: string;
+  height: number;
+  offset: number;
+}
+
+function stackPaint(
+  painted: Map<number, number>,
+  maxCount: number,
+  paintPalette: readonly string[],
+): PaintSegment[] {
+  const segments: PaintSegment[] = [];
+  let offset = 0;
+  for (const [paint, count] of [...painted].sort((a, b) => a[0] - b[0])) {
+    const height = (count / maxCount) * PLOT_H;
+    segments.push({
+      paint,
+      color: paintPalette[(paint - 1) % paintPalette.length]!,
+      height,
+      offset,
+    });
+    offset += height;
   }
-  return best;
+  return segments;
 }
 
 function abbreviate(label: string): string {

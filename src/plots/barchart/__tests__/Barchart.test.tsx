@@ -84,6 +84,47 @@ describe("Barchart", () => {
     expect(useAppStore.getState().selection.shape[1]).toBe(3);
   });
 
+  it("fills only the painted fraction of a bar", () => {
+    const df = new ArrayDataFrame([
+      makeCategoricalColumn("g", new Int32Array([0, 0, 0, 0]), ["a"]),
+    ]);
+    useAppStore.getState().setData(df);
+    const paint = new Uint8Array([1, 1, 0, 0]);
+    useAppStore.getState().setSelectionPaint(paint);
+    const { container } = render(
+      <Barchart panel={{ id: 1, kind: "barchart", variable: "g", bins: 10 }} />,
+    );
+    const bar = container.querySelector(".bar") as SVGRectElement;
+    const painted = container.querySelectorAll(".bar-painted");
+    expect(painted).toHaveLength(1);
+    const fullH = Number(bar.getAttribute("height"));
+    expect(Number(painted[0]!.getAttribute("height"))).toBeCloseTo(fullH / 2);
+    // sits on the baseline, not the top of the bar
+    expect(Number(painted[0]!.getAttribute("y"))).toBeCloseTo(
+      Number(bar.getAttribute("y")) + fullH / 2,
+    );
+  });
+
+  it("stacks multiple paint colors within one bar", () => {
+    const df = new ArrayDataFrame([
+      makeCategoricalColumn("g", new Int32Array([0, 0, 0, 0]), ["a"]),
+    ]);
+    useAppStore.getState().setData(df);
+    useAppStore.getState().setSelectionPaint(new Uint8Array([1, 2, 2, 0]));
+    const { container } = render(
+      <Barchart panel={{ id: 1, kind: "barchart", variable: "g", bins: 10 }} />,
+    );
+    const bar = container.querySelector(".bar") as SVGRectElement;
+    const fullH = Number(bar.getAttribute("height"));
+    const baseline = Number(bar.getAttribute("y")) + fullH;
+    const painted = [...container.querySelectorAll(".bar-painted")];
+    expect(painted).toHaveLength(2);
+    expect(Number(painted[0]!.getAttribute("height"))).toBeCloseTo(fullH / 4);
+    expect(Number(painted[0]!.getAttribute("y"))).toBeCloseTo(baseline - fullH / 4);
+    expect(Number(painted[1]!.getAttribute("height"))).toBeCloseTo(fullH / 2);
+    expect(Number(painted[1]!.getAttribute("y"))).toBeCloseTo(baseline - fullH * 0.75);
+  });
+
   it("persistent brushing still paints when mouseup happens outside the SVG", () => {
     const df = new ArrayDataFrame([
       makeCategoricalColumn("g", new Int32Array([0, 1, 0, 2]), ["a", "b", "c"]),
