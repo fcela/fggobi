@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
 
       - run: npm run build:app
+        env:
+          TGOBI_BASE: /tgobi/
 
       - run: npm test
 
